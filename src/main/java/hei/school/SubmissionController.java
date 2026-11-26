@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -98,8 +99,9 @@ public class SubmissionController {
         if (row.get("raw_points") != null) {
             double raw = ((BigDecimal) row.get("raw_points")).doubleValue();
             double max = ((BigDecimal) row.get("max_points")).doubleValue();
+            long daysLate = ChronoUnit.DAYS.between(deadline, submittedAt.toLocalDate());
             result.put("rawPoints", raw);
-            result.put("grade", Math.round(raw / max * 20 * 10) / 10.0);
+            result.put("grade", PenalizeGrade.penalize(raw / max * 20, daysLate));
             result.put("feedback", row.get("feedback"));
         }
         return ResponseEntity.ok(result);
@@ -131,11 +133,14 @@ public class SubmissionController {
                 points, feedback, id);
 
         // grade out of 20
-        double grade = Math.round(points / max * 20 * 10) / 10.0;
+        //double grade = Math.round(points / max * 20 * 10) / 10.0;
 
         LocalDate deadline = ((java.sql.Date) row.get("deadline")).toLocalDate();
         LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
         boolean late = submittedAt.toLocalDate().isAfter(deadline);
+
+        long daysLate = ChronoUnit.DAYS.between(deadline, submittedAt.toLocalDate());
+        double grade = PenalizeGrade.penalize(points / max * 20, daysLate);
 
         // notify the student by email
         String fullName = (String) row.get("full_name");

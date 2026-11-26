@@ -1,6 +1,9 @@
 package hei.school;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -11,7 +14,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Grades export for the registrar's office (opened in Excel, semicolon separator).
+ * Grades export for the registrar's office (opened in Excel, semicolon
+ * separator).
  */
 @RestController
 public class CsvExport {
@@ -32,9 +36,12 @@ public class CsvExport {
         for (Map<String, Object> row : rows) {
             String note = "";
             if (row.get("raw_points") != null) {
-                double n = ((BigDecimal) row.get("raw_points")).doubleValue()
-                        / ((BigDecimal) row.get("max_points")).doubleValue() * 20;
-                n = Math.floor(n * 10) / 10;
+                double raw = ((BigDecimal) row.get("raw_points")).doubleValue();
+                double max = ((BigDecimal) row.get("max_points")).doubleValue();
+                LocalDate deadline = ((java.sql.Date) row.get("deadline")).toLocalDate();
+                LocalDateTime submittedAt = ((java.sql.Timestamp) row.get("submitted_at")).toLocalDateTime();
+                long daysLate = ChronoUnit.DAYS.between(deadline, submittedAt.toLocalDate());
+                double n = PenalizeGrade.penalize(raw / max * 20, daysLate);
                 note = String.valueOf(n).replace('.', ',');
             }
             csv.append(row.get("reference")).append(';')
